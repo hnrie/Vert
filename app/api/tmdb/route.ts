@@ -51,17 +51,30 @@ export async function GET(req: NextRequest) {
     targeturl.searchParams.set('language', 'vi-VN');
     targeturl.searchParams.set('api_key', apikey);
 
+    const deadline = AbortSignal.timeout(10_000);
+    const signal = AbortSignal.any([req.signal, deadline]);
     try {
-        const tmdbres = await fetch(targeturl.toString());
-        const data: unknown = await tmdbres.json();
-
-        return NextResponse.json(data, {
-            status: tmdbres.status,
-            headers: {
-                'Cache-Control': tmdbres.ok ? 's-maxage=600, stale-while-revalidate=3600' : 'no-store'
-            }
+        const tmdbres = await fetch(targeturl.toString(), { signal });
+        const headers = new Headers({
+            'Cache-Control': tmdbres.ok ? 's-maxage=600, stale-while-revalidate=3600' : 'no-store'
         });
+        const retryafter = tmdbres.headers.get('Retry-After');
+        if (retryafter && (tmdbres.status === 429 || tmdbres.status === 503)) {
+            headers.set('Retry-After', retryafter);
+        }
+        let data: unknown;
+        try {
+            data = await tmdbres.json();
+        } catch (error) {
+            if (signal.aborted || !(error instanceof SyntaxError) || tmdbres.ok) throw error;
+            data = { error: 'Không thể lấy dữ liệu từ TMDB' };
+        }
+        return NextResponse.json(data, { status: tmdbres.status, headers });
     } catch {
-        return NextResponse.json({ error: 'Không thể lấy dữ liệu từ TMDB' }, { status: 502 });
+        const timedout = deadline.aborted && signal.reason === deadline.reason;
+        return NextResponse.json({ error: 'Không thể lấy dữ liệu từ TMDB' }, {
+            status: timedout ? 504 : 502,
+            headers: { 'Cache-Control': 'no-store' }
+        });
     }
 }

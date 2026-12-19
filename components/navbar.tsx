@@ -30,9 +30,12 @@ export default function Navbar() {
   const [searchinput, setSearchinput] = useState<string>('');
   const [suggestions, setSuggestions] = useState<MediaItem[]>([]);
   const [showsuggest, setShowsuggest] = useState<boolean>(false);
-  const [showaccount, setShowaccount] = useState<boolean>(false);
-  const [showfilter, setShowfilter] = useState<boolean>(false);
-  const [showmobilemenu, setShowmobilemenu] = useState<boolean>(false);
+  const [disclosure, setDisclosure] = useState<'account' | 'filter' | 'mobile' | null>(null);
+  const showaccount = disclosure === 'account';
+  const showfilter = disclosure === 'filter';
+  const showmobilemenu = disclosure === 'mobile';
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const firstitem = useRef<HTMLButtonElement>(null);
   const [searchopen, setSearchopen] = useState<boolean>(false);
 
   const suggesttimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -59,16 +62,28 @@ export default function Navbar() {
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (navref.current && !navref.current.contains(e.target as Node)) {
-        setShowaccount(false);
-        setShowfilter(false);
+        setDisclosure(null);
         setShowsuggest(false);
-        setShowmobilemenu(false);
         if (!searchinputref.current?.value.trim()) setSearchopen(false);
       }
     };
     document.addEventListener('click', handleClickOutside);
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (showfilter || showmobilemenu) firstitem.current?.focus();
+  }, [showfilter, showmobilemenu]);
+
+  const toggleDisclosure = (next: 'account' | 'filter' | 'mobile', trigger: HTMLButtonElement) => {
+    opener.current = trigger;
+    setDisclosure(open => open === next ? null : next);
+  };
+
+  const closeDisclosure = () => {
+    setDisclosure(null);
+    opener.current?.focus();
+  };
 
   const handleSearchInput = (val: string) => {
     setSearchinput(val);
@@ -122,8 +137,7 @@ export default function Navbar() {
     setfiltergenre(g);
     setsearchquery('');
     setcurrentpage('filter');
-    setShowfilter(false);
-    setShowmobilemenu(false);
+    closeDisclosure();
   };
 
   const togglePlayerSource = () => {
@@ -137,14 +151,19 @@ export default function Navbar() {
   const playerlabel = playersource === 'vidking' ? 'VidKing' : playersource === 'vyla' ? 'Vyla' : 'VidEasy';
 
   return (
-    <div ref={navref}>
-      <nav id="navbar" className={issolid ? 'solid' : ''}>
+    <div ref={navref} onKeyDown={e => {
+      if (disclosure && e.key === 'Escape') {
+        e.stopPropagation();
+        closeDisclosure();
+      }
+    }}>
+      <nav aria-label="Điều hướng chính" id="navbar" className={issolid ? 'solid' : ''}>
         <div className="nav-left">
-          <div
+          <button
+            type="button"
+            aria-label="VERT"
             className="logo"
             id="logo-btn"
-            tabIndex={0}
-            role="button"
             onClick={() => {
               setsearchquery('');
               setfiltergenre(null);
@@ -152,68 +171,81 @@ export default function Navbar() {
             }}
           >
             <span className="logo-v">V</span>ERT
-          </div>
+          </button>
           <ul className="nav-links" id="nav-links">
-            <li
-              className={`nav-link ${currentpage === 'home' ? 'active' : ''}`}
-              onClick={() => {
-                setsearchquery('');
-                setfiltergenre(null);
-                setcurrentpage('home');
-              }}
-            >
-              Trang chủ
+            <li>
+              <button type="button"
+                aria-current={currentpage === 'home' ? 'page' : undefined}
+                className={`nav-link ${currentpage === 'home' ? 'active' : ''}`}
+                onClick={() => {
+                  setsearchquery('');
+                  setfiltergenre(null);
+                  setcurrentpage('home');
+                }}
+              >
+                Trang chủ
+              </button>
             </li>
-            <li
-              className={`nav-link ${currentpage === 'movies' ? 'active' : ''}`}
-              onClick={() => {
-                setsearchquery('');
-                setfiltergenre(null);
-                setcurrentpage('movies');
-              }}
-            >
-              Phim lẻ
+            <li>
+              <button type="button"
+                aria-current={currentpage === 'movies' ? 'page' : undefined}
+                className={`nav-link ${currentpage === 'movies' ? 'active' : ''}`}
+                onClick={() => {
+                  setsearchquery('');
+                  setfiltergenre(null);
+                  setcurrentpage('movies');
+                }}
+              >
+                Phim lẻ
+              </button>
             </li>
-            <li
-              className={`nav-link ${currentpage === 'tv' ? 'active' : ''}`}
-              onClick={() => {
-                setsearchquery('');
-                setfiltergenre(null);
-                setcurrentpage('tv');
-              }}
-            >
-              Phim bộ
+            <li>
+              <button type="button"
+                aria-current={currentpage === 'tv' ? 'page' : undefined}
+                className={`nav-link ${currentpage === 'tv' ? 'active' : ''}`}
+                onClick={() => {
+                  setsearchquery('');
+                  setfiltergenre(null);
+                  setcurrentpage('tv');
+                }}
+              >
+                Phim bộ
+              </button>
             </li>
             <li className="nav-link-dropdown" id="filter-wrapper">
-              <span
+              <button type="button" aria-expanded={showfilter} aria-controls={showfilter ? 'filter-dropdown' : undefined}
+                aria-current={currentpage === 'filter' ? 'page' : undefined}
                 className={`nav-link ${currentpage === 'filter' ? 'active' : ''}`}
-                onClick={() => setShowfilter(!showfilter)}
+                onClick={e => toggleDisclosure('filter', e.currentTarget)}
               >
                 Lọc{' '}
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M7 10l5 5 5-5z" />
                 </svg>
-              </span>
+              </button>
             </li>
-            <li
-              className={`nav-link ${currentpage === 'mylist' ? 'active' : ''}`}
-              onClick={() => {
-                setcurrentpage('mylist');
-              }}
-            >
-              Danh sách của tôi
+            <li>
+              <button type="button"
+                aria-current={currentpage === 'mylist' ? 'page' : undefined}
+                className={`nav-link ${currentpage === 'mylist' ? 'active' : ''}`}
+                onClick={() => {
+                  setcurrentpage('mylist');
+                }}
+              >
+                Danh sách của tôi
+              </button>
             </li>
           </ul>
-          <div
+          <button type="button" aria-expanded={showmobilemenu} aria-controls={showmobilemenu ? 'mobile-dropdown' : undefined}
             className="mobile-menu-btn"
             id="mobile-menu-btn"
-            onClick={() => setShowmobilemenu(!showmobilemenu)}
+            onClick={e => toggleDisclosure('mobile', e.currentTarget)}
           >
             <span>Duyệt</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
               <path d="M7 10l5 5 5-5z" />
             </svg>
-          </div>
+          </button>
         </div>
 
         <div className="nav-right">
@@ -324,23 +356,24 @@ export default function Navbar() {
             </svg>
           </button>
 
-          <div
-            className={`nav-avatar ${showaccount ? 'open' : ''}`}
-            id="nav-avatar"
-            onClick={() => setShowaccount(!showaccount)}
-          >
-            <Image
-              src="/avatar.svg"
-              alt="Hồ sơ"
-              width={32}
-              height={32}
-            />
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="avatar-caret">
-              <path d="M7 10l5 5 5-5z" />
-            </svg>
+          <div className="nav-profile">
+            <button
+              type="button"
+              className={`nav-avatar ${showaccount ? 'open' : ''}`}
+              id="nav-avatar"
+              aria-label="Hồ sơ"
+              aria-expanded={showaccount}
+              aria-controls={showaccount ? 'account-dropdown' : undefined}
+              onClick={e => toggleDisclosure('account', e.currentTarget)}
+            >
+              <Image src="/avatar.svg" alt="" width={32} height={32} />
+              <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="avatar-caret">
+                <path d="M7 10l5 5 5-5z" />
+              </svg>
+            </button>
 
             {showaccount && (
-              <div className="account-dropdown open" id="account-dropdown" onClick={e => e.stopPropagation()}>
+              <div className="account-dropdown open" id="account-dropdown">
                 <div className="account-header">
                   <Image
                     src="/avatar.svg"
@@ -359,7 +392,7 @@ export default function Navbar() {
                   id="settings-clear-history"
                   onClick={() => {
                     clearhistory();
-                    setShowaccount(false);
+                    closeDisclosure();
                   }}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -373,7 +406,7 @@ export default function Navbar() {
                   id="settings-clear-progress"
                   onClick={() => {
                     clearprogress();
-                    setShowaccount(false);
+                    closeDisclosure();
                   }}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -387,7 +420,7 @@ export default function Navbar() {
                   id="settings-clear-list"
                   onClick={() => {
                     clearmylist();
-                    setShowaccount(false);
+                    closeDisclosure();
                   }}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -400,7 +433,7 @@ export default function Navbar() {
                   id="settings-clear-cache"
                   onClick={() => {
                     clearcache();
-                    setShowaccount(false);
+                    closeDisclosure();
                   }}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -414,7 +447,7 @@ export default function Navbar() {
                   id="settings-sync"
                   onClick={() => {
                     setsyncmodalopen(true);
-                    setShowaccount(false);
+                    closeDisclosure();
                   }}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -439,7 +472,7 @@ export default function Navbar() {
                   id="settings-audio-panel"
                   onClick={() => {
                     setaudiopanelopen(true);
-                    setShowaccount(false);
+                    closeDisclosure();
                   }}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -459,70 +492,75 @@ export default function Navbar() {
 
       {showfilter && (
         <div className="filter-dropdown open" id="filter-dropdown">
-          {GENRE_LIST.map(g => (
-            <div
+          {GENRE_LIST.map((g, index) => (
+            <button type="button" ref={index === 0 ? firstitem : undefined}
               key={g.id}
               className="filter-item"
               onClick={() => selectGenre(g)}
             >
               {g.name}
-            </div>
+            </button>
           ))}
         </div>
       )}
 
       {showmobilemenu && (
         <div className="mobile-dropdown open" id="mobile-dropdown">
-          <div
+          <button type="button" ref={firstitem}
+            aria-current={currentpage === 'home' ? 'page' : undefined}
             className={`mobile-dropdown-item ${currentpage === 'home' ? 'active' : ''}`}
             onClick={() => {
               setcurrentpage('home');
-              setShowmobilemenu(false);
+              closeDisclosure();
             }}
           >
             Trang chủ
-          </div>
-          <div
+          </button>
+          <button type="button"
+            aria-current={currentpage === 'filter' ? 'page' : undefined}
             className={`mobile-dropdown-item ${currentpage === 'filter' ? 'active' : ''}`}
             onClick={() => {
-              setShowmobilemenu(false);
-              setShowfilter(true);
+              setDisclosure('filter');
             }}
           >
             Lọc
-          </div>
-          <div
+          </button>
+          <button type="button"
+            aria-current={currentpage === 'movies' ? 'page' : undefined}
             className={`mobile-dropdown-item ${currentpage === 'movies' ? 'active' : ''}`}
             onClick={() => {
               setcurrentpage('movies');
-              setShowmobilemenu(false);
+              closeDisclosure();
             }}
           >
             Phim lẻ
-          </div>
-          <div
+          </button>
+          <button type="button"
+            aria-current={currentpage === 'tv' ? 'page' : undefined}
             className={`mobile-dropdown-item ${currentpage === 'tv' ? 'active' : ''}`}
             onClick={() => {
               setcurrentpage('tv');
-              setShowmobilemenu(false);
+              closeDisclosure();
             }}
           >
             Phim bộ
-          </div>
-          <div
+          </button>
+          <button type="button"
+            aria-current={currentpage === 'mylist' ? 'page' : undefined}
             className={`mobile-dropdown-item ${currentpage === 'mylist' ? 'active' : ''}`}
             onClick={() => {
               setcurrentpage('mylist');
-              setShowmobilemenu(false);
+              closeDisclosure();
             }}
           >
             Danh sách của tôi
-          </div>
+          </button>
         </div>
       )}
 
-      <nav className="mobile-bottom-nav" id="mobile-bottom-nav">
-        <div
+      <nav aria-label="Điều hướng di động" className="mobile-bottom-nav" id="mobile-bottom-nav">
+        <button type="button"
+          aria-current={currentpage === 'home' ? 'page' : undefined}
           className={`bottom-nav-item ${currentpage === 'home' ? 'active' : ''}`}
           onClick={() => setcurrentpage('home')}
         >
@@ -530,8 +568,9 @@ export default function Navbar() {
             <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
           </svg>
           <span>Trang chủ</span>
-        </div>
-        <div
+        </button>
+        <button type="button"
+          aria-current={currentpage === 'movies' ? 'page' : undefined}
           className={`bottom-nav-item ${currentpage === 'movies' ? 'active' : ''}`}
           onClick={() => setcurrentpage('movies')}
         >
@@ -540,8 +579,9 @@ export default function Navbar() {
             <path d="M7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4" />
           </svg>
           <span>Phim lẻ</span>
-        </div>
-        <div
+        </button>
+        <button type="button"
+          aria-current={currentpage === 'tv' ? 'page' : undefined}
           className={`bottom-nav-item ${currentpage === 'tv' ? 'active' : ''}`}
           onClick={() => setcurrentpage('tv')}
         >
@@ -550,17 +590,21 @@ export default function Navbar() {
             <path d="m8 10 3 2.5L8 15v-5zM14 10h3M14 13h3M8 22h8" />
           </svg>
           <span>Phim bộ</span>
-        </div>
-        <div
+        </button>
+        <button type="button"
+          aria-current={currentpage === 'filter' ? 'page' : undefined}
           className={`bottom-nav-item ${currentpage === 'filter' ? 'active' : ''}`}
-          onClick={() => setShowfilter(!showfilter)}
+          aria-expanded={showfilter}
+          aria-controls={showfilter ? 'filter-dropdown' : undefined}
+          onClick={e => toggleDisclosure('filter', e.currentTarget)}
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
           </svg>
           <span>Lọc</span>
-        </div>
-        <div
+        </button>
+        <button type="button"
+          aria-current={currentpage === 'mylist' ? 'page' : undefined}
           className={`bottom-nav-item ${currentpage === 'mylist' ? 'active' : ''}`}
           onClick={() => setcurrentpage('mylist')}
         >
@@ -568,7 +612,7 @@ export default function Navbar() {
             <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
           </svg>
           <span>Danh sách của tôi</span>
-        </div>
+        </button>
       </nav>
     </div>
   );

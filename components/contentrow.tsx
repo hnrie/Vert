@@ -23,7 +23,8 @@ export default function ContentRow({ title, fetchEndpoint, entries, isContinueRo
     const loadItems = async () => {
       try {
         const res = await fetchtmdb<TmdbListResponse>(fetchEndpoint, {}, ctrl.signal);
-        setFetched(normlist(res.results));
+        const fallback = /^\/(?:discover\/)?tv(?:[/?]|$)/.test(fetchEndpoint) ? 'tv' : 'movie';
+        if (!ctrl.signal.aborted) setFetched(normlist(res.results, fallback));
       } catch {}
     };
 

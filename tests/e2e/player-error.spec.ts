@@ -1,6 +1,5 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from '../fixtures/browser';
 
-const authRequests: { readonly [key: string]: unknown }[] = [];
 const movie = {
   id: 550,
   media_type: 'movie',
@@ -22,19 +21,12 @@ async function mocktmdb(page: Page) {
   });
 }
 
-async function mockauth(page: Page) {
-  await page.route('**/api/vyla-auth', route => {
-    authRequests.push(route.request().postDataJSON());
-    if (authRequests.length === 1) {
-      return route.fulfill({ json: { token: 'omnitoken' } });
-    }
-    return route.fulfill({ json: { token: 'stale' } });
-  });
-}
-
-test('vyla repro', async ({ page }) => {
+test('a playback service outage shows an error and lets viewers return to search', async ({ page }) => {
   await mocktmdb(page);
-  await mockauth(page);
+  await page.route('**/api/vyla-auth', route => route.fulfill({
+    status: 503,
+    json: { error: 'Service unavailable' }
+  }));
   await page.goto('/');
   await expect(page.locator('#loader-screen')).toHaveClass(/hidden/);
   await page.evaluate(() => localStorage.setItem('vk_player', 'vyla'));
@@ -46,7 +38,9 @@ test('vyla repro', async ({ page }) => {
   await expect(page.locator('#search-grid .card')).toHaveCount(1);
   await page.locator('#search-grid .card').first().locator('.play-c').click();
   await expect(page.locator('#player-overlay')).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new Event('mousemove')));
-  await page.waitForTimeout(3000);
-  console.log(await page.locator('#player-overlay').innerHTML());
+  await expect(page.locator('#error-screen')).toBeVisible();
+  await expect(page.locator('#error-msg')).toHaveText('Xác thực thất bại');
+  await page.locator('#player-back-btn').click();
+  await expect(page.locator('#player-overlay')).toHaveCount(0);
+  await expect(page.locator('#search-grid')).toBeVisible();
 });

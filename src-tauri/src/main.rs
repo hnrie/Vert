@@ -42,7 +42,7 @@ fn main() {
             }, true);
         "#;
 
-        let remote_url = option_env!("VERT_APP_URL");
+        let remote_url = option_env!("VERT_APP_URL").map(str::trim).filter(|url| !url.is_empty());
         let window_url = match remote_url {
             Some(url) => WindowUrl::External(url.parse()?),
             None => WindowUrl::App("index.html".into()),

@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from '../fixtures/browser';
 
 const movie = {
   id: 550,
@@ -157,7 +157,10 @@ test('watchlist distinguishes movies and TV with the same ID', async ({ page }) 
   await expect(page.locator('#mylist-grid')).toContainText('Vert Twin Series');
 });
 
-test('renders TMDB posters through the image pipeline', async ({ page }) => {
+test('builds optimized image URLs for TMDB posters', async ({ page }) => {
+  await page.route('**/_next/image?**', route => route.fulfill({
+    path: 'public/icons/icon-32.png'
+  }));
   const postermovie = { ...movie, id: 551, title: 'Vert Poster', poster_path: '/jSziioSwPVrOy9Yow3XhWIBDjq1.jpg' };
 
   await page.route('**/api/tmdb?**', async route => {

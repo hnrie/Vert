@@ -71,6 +71,7 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
   const [loadlabel, setLoadlabel] = useState<string>('Đang kết nối...');
   const [error, setError] = useState<string | null>(null);
   const [showcontrols, setShowcontrols] = useState<boolean>(false);
+  const [controlsfocused, setControlsfocused] = useState(false);
 
   const gettoken = useCallback(async (): Promise<string> => {
     if (tokenRef.current) return tokenRef.current;
@@ -400,10 +401,15 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       const vid = videoRef.current;
-      if (!vid) return;
+      if (!vid || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
 
-      const t = e.target as HTMLElement | null;
-      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && t.isContentEditable) return;
+      if (t instanceof Element) {
+        if (t.closest('input, textarea, select')) return;
+        if (t.closest('[role="dialog"]') && !playerwrapRef.current?.contains(t)) return;
+        if (e.key === ' ' && t.closest('button, a[href], [role="button"]')) return;
+      }
 
       if (e.key === ' ' || e.key === 'k') {
         e.preventDefault();
@@ -430,6 +436,10 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
     <div
       id="player-wrap"
       ref={playerwrapRef}
+      onFocus={() => setControlsfocused(true)}
+      onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setControlsfocused(false);
+      }}
       onMouseEnter={() => setShowcontrols(true)}
       onMouseLeave={() => setShowcontrols(false)}
       onMouseMove={() => setShowcontrols(true)}
@@ -492,7 +502,7 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
           right: 0,
           padding: '12px 16px',
           background: 'linear-gradient(rgba(0,0,0,0.7), transparent)',
-          opacity: showcontrols ? 1 : 0,
+          opacity: showcontrols || controlsfocused ? 1 : 0,
           transition: 'opacity 0.3s',
           zIndex: 5,
           display: 'flex',
@@ -507,6 +517,7 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
         {levels.length > 0 && (
           <select
             id="quality-select"
+            aria-label="Chất lượng video"
             value={currentlevel}
             onChange={e => handlequality(Number(e.target.value))}
             style={{ background: 'rgba(0,0,0,0.6)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: 4, padding: '4px 8px', fontSize: '0.75rem' }}
@@ -537,7 +548,7 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
           right: 0,
           padding: '12px 16px',
           background: 'linear-gradient(transparent, rgba(0,0,0,0.85))',
-          opacity: showcontrols ? 1 : 0,
+          opacity: showcontrols || controlsfocused ? 1 : 0,
           transition: 'opacity 0.3s',
           zIndex: 5
         }}
@@ -555,7 +566,7 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
         </div>
 
         <div id="control-row" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <button id="play-btn" className="ctrl-btn" onClick={toggleplay} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
+          <button id="play-btn" aria-label={isplaying ? 'Tạm dừng' : 'Phát'} className="ctrl-btn" onClick={toggleplay} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
             {isplaying ? (
               <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
                 <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
@@ -567,7 +578,7 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
             )}
           </button>
 
-          <button id="mute-btn" className="ctrl-btn" onClick={togglemute} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
+          <button id="mute-btn" aria-label={ismuted ? 'Bật tiếng' : 'Tắt tiếng'} className="ctrl-btn" onClick={togglemute} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
             {ismuted ? (
               <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
                 <path d="M3 9v6h4l5 5V4L7 9H3zm13.59 3L19 9.59 17.59 8.17 15.17 10.59 12.76 8.17 11.34 9.59 13.76 12l-2.42 2.41 1.42 1.42L15.17 13.41 17.59 15.83 19 14.41z" />
@@ -582,6 +593,7 @@ export default function VylaPlayer({ item, season, episode }: VylaPlayerProps) {
           <input
             type="range"
             id="volume"
+            aria-label="Âm lượng"
             min="0"
             max="100"
             value={volume}

@@ -9,6 +9,17 @@ import { isaborterror } from '../lib/utils';
 
 const maxpages = 20;
 
+interface PagedResults extends TmdbListResponse {
+  total_pages?: number;
+}
+
+function hasnextpage(response: PagedResults, page: number) {
+  if (typeof response.total_pages === 'number' && Number.isFinite(response.total_pages)) {
+    return page < response.total_pages;
+  }
+  return Array.isArray(response.results) && response.results.length > 0;
+}
+
 export default function SearchView() {
   const { searchquery, filtergenre, setfiltergenre, setsearchquery } = useApp();
 
@@ -46,18 +57,21 @@ export default function SearchView() {
 
     const run = async () => {
       try {
-        let fresh: MediaItem[] = [];
+        let fresh: MediaItem[];
+        let more: boolean;
 
         if (activekey.startsWith('g:')) {
           const gid = activekey.slice(2);
           const [resmovie, restv] = await Promise.all([
-            fetchtmdb<TmdbListResponse>('/discover/movie', { with_genres: gid, page: activepage }, ctrl.signal),
-            fetchtmdb<TmdbListResponse>('/discover/tv', { with_genres: gid, page: activepage }, ctrl.signal)
+            fetchtmdb<PagedResults>('/discover/movie', { with_genres: gid, page: activepage }, ctrl.signal),
+            fetchtmdb<PagedResults>('/discover/tv', { with_genres: gid, page: activepage }, ctrl.signal)
           ]);
           fresh = [...normlist(resmovie.results, 'movie'), ...normlist(restv.results, 'tv')];
+          more = hasnextpage(resmovie, activepage) || hasnextpage(restv, activepage);
         } else {
-          const res = await fetchtmdb<TmdbListResponse>('/search/multi', { query: activekey.slice(2), page: activepage }, ctrl.signal);
+          const res = await fetchtmdb<PagedResults>('/search/multi', { query: activekey.slice(2), page: activepage }, ctrl.signal);
           fresh = normlist(res.results);
+          more = hasnextpage(res, activepage);
         }
 
         if (!active) return;
@@ -69,7 +83,7 @@ export default function SearchView() {
           return true;
         });
 
-        if (fresh.length === 0 || activepage >= maxpages) setHasmore(false);
+        if (!more || activepage >= maxpages) setHasmore(false);
         if (unique.length > 0) setItems(prev => (activepage === 1 ? unique : [...prev, ...unique]));
       } catch (error) {
         if (active && !isaborterror(error)) setHasmore(false);
@@ -144,7 +158,7 @@ export default function SearchView() {
             ))}
           </div>
         ) : (
-          !loading && (
+          !loading && (!activekey || !hasmore) && (
             <div className="empty-state">
               <h3>Không tìm thấy kết quả phù hợp</h3>
               <p>Thử tìm kiếm với từ khóa khác hoặc duyệt theo thể loại</p>
@@ -152,7 +166,9 @@ export default function SearchView() {
           )
         )}
 
-        <div ref={sentinelref} id="infinite-scroll-sentinel" className="scroll-sentinel"></div>
+        {hasmore && activekey && (
+          <div ref={sentinelref} id="infinite-scroll-sentinel" className="scroll-sentinel"></div>
+        )}
 
         {loading && (
           <div id="search-loading" className="loading-spinner-wrap active">

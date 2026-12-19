@@ -215,7 +215,7 @@ export default function PlayerOverlay() {
         </div>
       </div>
 
-      <div id="player-frame" style={{ width: '100%', height: '100%', flex: 1, background: '#000' }}>
+      <div id="player-frame" style={{ width: '100%', height: '100%', flex: 1, background: '#000', isolation: 'isolate' }}>
         {playersource === 'vyla' ? (
           <VylaPlayer item={item} season={season} episode={episode} />
         ) : (

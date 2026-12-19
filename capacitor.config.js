@@ -6,9 +6,13 @@ const config = {
 };
 
 if (target) {
+  const url = URL.canParse(target) ? new URL(target) : undefined;
+  if (!url || !['http:', 'https:'].includes(url.protocol)) {
+    throw new Error('VERT_APP_URL must be an absolute HTTP or HTTPS URL.');
+  }
   config.server = {
-    url: target,
-    cleartext: target.startsWith('http://'),
+    url: url.href,
+    cleartext: url.protocol === 'http:',
     androidScheme: 'https'
   };
 }

@@ -575,6 +575,10 @@ img {
     background: rgba(255, 255, 255, .06);
 }
 
+.nav-profile {
+    position: relative;
+}
+
 .nav-avatar {
     display: flex;
     align-items: center;

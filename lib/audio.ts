@@ -80,15 +80,22 @@ export function playuisound(kind: SoundKind, settings?: AudioSettings, pan: numb
 
 export function updateambienthum(settings: AudioSettings) {
   if (typeof window === 'undefined') return;
-  const ctx = getactx(settings.enabled);
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const targetvol = settings.enabled ? settings.volume * 0.05 : 0;
-
-  if (!settings.enabled) {
-    if (humgain) humgain.gain.setTargetAtTime(0, now, 0.1);
+  if (!settings.enabled || settings.volume <= 0) {
+    humosc?.stop();
+    humosc?.disconnect();
+    humgain?.disconnect();
+    humpan?.disconnect();
+    humosc = null;
+    humgain = null;
+    humpan = null;
+    actx?.close().catch(() => {});
+    actx = null;
     return;
   }
+
+  const ctx = getactx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
 
   if (!humosc) {
     humosc = ctx.createOscillator();
@@ -110,7 +117,8 @@ export function updateambienthum(settings: AudioSettings) {
     humosc.start(now);
   }
 
-  if (humgain) humgain.gain.setTargetAtTime(targetvol, now, 0.1);
+  if (!settings.spatial) humpan?.pan.setTargetAtTime(0, now, 0.05);
+  humgain?.gain.setTargetAtTime(settings.volume * 0.05, now, 0.1);
 }
 
 export function updatehumpan(pan: number) {

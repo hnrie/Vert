@@ -271,6 +271,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [showtoast]);
 
   const clearprogress = useCallback(() => {
+    sethistory(prev => prev.map(item => ({ ...item, currenttime: 0, progress: 0 })));
     try {
       Object.keys(localStorage).forEach(k => {
         if (k.startsWith('vk_p_')) localStorage.removeItem(k);
